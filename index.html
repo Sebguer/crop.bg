@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>crop.bg — crop images in your browser</title>
+<meta name="description" content="Free online image cropper. 100% client-side — your images never leave your browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9C%82%EF%B8%8F%3C/text%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #0e1116;
+    --panel: #161b23;
+    --panel-2: #1c232e;
+    --border: #2a3442;
+    --text: #e8edf4;
+    --muted: #8b98a9;
+    --accent: #4ade80;
+    --accent-dim: #16a34a;
+    --danger: #f87171;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .logo {
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    user-select: none;
+  }
+  .logo .dot { color: var(--accent); }
+  .tagline { color: var(--muted); font-size: 13px; }
+  main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px;
+    gap: 14px;
+    width: 100%;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  /* ---- drop zone ---- */
+  #dropzone {
+    flex: 1;
+    width: 100%;
+    max-width: 720px;
+    margin: 40px auto;
+    border: 2px dashed var(--border);
+    border-radius: 16px;
+    background: var(--panel);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 60px 24px;
+    cursor: pointer;
+    transition: border-color .15s, background .15s;
+    text-align: center;
+  }
+  #dropzone:hover, #dropzone.dragover {
+    border-color: var(--accent);
+    background: var(--panel-2);
+  }
+  #dropzone .icon { font-size: 44px; }
+  #dropzone h2 { font-size: 20px; font-weight: 700; }
+  #dropzone p { color: var(--muted); font-size: 14px; line-height: 1.6; }
+  #dropzone kbd {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1px 6px;
+    font-size: 12px;
+    font-family: ui-monospace, monospace;
+  }
+
+  /* ---- editor ---- */
+  #editor { display: none; width: 100%; flex-direction: column; gap: 14px; flex: 1; }
+  #editor.active { display: flex; }
+
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .chip {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: background .1s, border-color .1s;
+  }
+  .chip:hover { background: var(--panel-2); }
+  .chip.on { border-color: var(--accent); color: var(--accent); }
+  .sep { width: 1px; height: 22px; background: var(--border); margin: 0 4px; }
+
+  #stagewrap {
+    flex: 1;
+    min-height: 320px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    overflow: hidden;
+  }
+  #stage { touch-action: none; cursor: crosshair; max-width: 100%; }
+
+  .bottombar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .field { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+  .field input[type=number] {
+    width: 76px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 6px 8px;
+    font-size: 13px;
+  }
+  .field select {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 6px 8px;
+    font-size: 13px;
+  }
+  .field input[type=range] { accent-color: var(--accent); width: 90px; }
+  input[type=number]:focus, select:focus { outline: 1px solid var(--accent); }
+
+  .btn {
+    border: none;
+    border-radius: 8px;
+    padding: 9px 16px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: filter .1s;
+  }
+  .btn:hover { filter: brightness(1.12); }
+  .btn.primary { background: var(--accent-dim); color: #fff; }
+  .btn.ghost { background: var(--panel); color: var(--text); border: 1px solid var(--border); }
+
+  footer {
+    text-align: center;
+    padding: 14px;
+    color: var(--muted);
+    font-size: 12.5px;
+    border-top: 1px solid var(--border);
+  }
+  footer a { color: var(--muted); }
+  footer .lock { color: var(--accent); }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">crop<span class="dot">.bg</span></div>
+  <div class="tagline">crop images in your browser — nothing is uploaded</div>
+</header>
+
+<main>
+  <div id="dropzone">
+    <div class="icon">✂️</div>
+    <h2>Drop an image here</h2>
+    <p>or click to browse · or paste with <kbd>Ctrl</kbd>+<kbd>V</kbd><br>
+       PNG, JPEG, WebP, GIF, AVIF — processed entirely on your device</p>
+    <input type="file" id="file" accept="image/*" hidden>
+  </div>
+
+  <div id="editor">
+    <div class="toolbar" id="aspects">
+      <button class="chip on" data-a="">Free</button>
+      <button class="chip" data-a="1">1:1</button>
+      <button class="chip" data-a="1.3333">4:3</button>
+      <button class="chip" data-a="1.5">3:2</button>
+      <button class="chip" data-a="1.7778">16:9</button>
+      <button class="chip" data-a="0.5625">9:16</button>
+      <button class="chip" data-a="0.8">4:5</button>
+      <span class="sep"></span>
+      <button class="chip" id="rotL" title="Rotate left">⟲ 90°</button>
+      <button class="chip" id="rotR" title="Rotate right">⟳ 90°</button>
+      <button class="chip" id="reset">Reset</button>
+    </div>
+
+    <div id="stagewrap"><canvas id="stage"></canvas></div>
+
+    <div class="bottombar">
+      <div class="field">W <input type="number" id="cw" min="1"></div>
+      <div class="field">H <input type="number" id="ch" min="1"></div>
+      <div class="field">Format
+        <select id="fmt">
+          <option value="image/png">PNG</option>
+          <option value="image/jpeg">JPEG</option>
+          <option value="image/webp">WebP</option>
+        </select>
+      </div>
+      <div class="field" id="qwrap" style="display:none">Quality
+        <input type="range" id="quality" min="50" max="100" value="92">
+        <span id="qval">92</span>
+      </div>
+      <button class="btn primary" id="download">Download crop</button>
+      <button class="btn ghost" id="newimg">New image</button>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <span class="lock">🔒</span> 100% client-side — your images never leave your browser ·
+  <a href="https://github.com/Sebguer/crop.bg">source on GitHub</a>
+</footer>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const dropzone = $('dropzone'), fileInput = $('file'), editor = $('editor');
+  const canvas = $('stage'), ctx = canvas.getContext('2d');
+  const cwIn = $('cw'), chIn = $('ch');
+
+  let src = null;          // offscreen canvas at natural resolution
+  let crop = null;         // {x, y, w, h} in source pixels
+  let aspect = null;       // locked ratio (w/h) or null
+  let scale = 1;           // display CSS px per source px
+  let baseName = 'image';
+
+  const MIN = 8;           // minimum crop size, source px
+
+  /* ---------------- loading ---------------- */
+
+  async function loadFile(file) {
+    if (!file || !file.type.startsWith('image/')) return;
+    baseName = (file.name || 'image').replace(/\.[^.]+$/, '') || 'image';
+    let bmp;
+    try {
+      bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    } catch {
+      bmp = await new Promise((res, rej) => {
+        const img = new Image();
+        img.onload = () => res(img);
+        img.onerror = rej;
+        img.src = URL.createObjectURL(file);
+      });
+    }
+    src = document.createElement('canvas');
+    src.width = bmp.width;
+    src.height = bmp.height;
+    src.getContext('2d').drawImage(bmp, 0, 0);
+    if (bmp.close) bmp.close();
+    crop = { x: 0, y: 0, w: src.width, h: src.height };
+    dropzone.style.display = 'none';
+    editor.classList.add('active');
+    layout();
+  }
+
+  dropzone.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', () => { loadFile(fileInput.files[0]); fileInput.value = ''; });
+
+  window.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('dragover'); });
+  window.addEventListener('dragleave', e => { if (e.target === document.documentElement) dropzone.classList.remove('dragover'); });
+  window.addEventListener('drop', e => {
+    e.preventDefault();
+    dropzone.classList.remove('dragover');
+    loadFile(e.dataTransfer.files[0]);
+  });
+  window.addEventListener('paste', e => {
+    const item = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith('image/'));
+    if (item) loadFile(item.getAsFile());
+  });
+
+  /* ---------------- layout & drawing ---------------- */
+
+  function layout() {
+    if (!src) return;
+    const wrap = $('stagewrap');
+    const availW = wrap.clientWidth - 32;
+    const availH = Math.max(280, wrap.clientHeight - 32);
+    scale = Math.min(availW / src.width, availH / src.height, 3);
+    const dpr = window.devicePixelRatio || 1;
+    canvas.style.width = src.width * scale + 'px';
+    canvas.style.height = src.height * scale + 'px';
+    canvas.width = Math.round(src.width * scale * dpr);
+    canvas.height = Math.round(src.height * scale * dpr);
+    ctx.setTransform(dpr * scale, 0, 0, dpr * scale, 0, 0);
+    draw();
+  }
+  window.addEventListener('resize', layout);
+
+  function draw() {
+    if (!src) return;
+    const { x, y, w, h } = crop;
+    const sw = src.width, sh = src.height;
+    ctx.clearRect(0, 0, sw, sh);
+    ctx.drawImage(src, 0, 0);
+
+    // dim outside the crop
+    ctx.fillStyle = 'rgba(8, 10, 14, 0.62)';
+    ctx.beginPath();
+    ctx.rect(0, 0, sw, sh);
+    ctx.rect(x, y, w, h);
+    ctx.fill('evenodd');
+
+    const px = n => n / scale; // n CSS px in source units
+
+    // border + rule of thirds
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+    ctx.lineWidth = px(1.5);
+    ctx.strokeRect(x, y, w, h);
+    ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+    ctx.lineWidth = px(1);
+    ctx.beginPath();
+    for (let i = 1; i <= 2; i++) {
+      ctx.moveTo(x + (w * i) / 3, y); ctx.lineTo(x + (w * i) / 3, y + h);
+      ctx.moveTo(x, y + (h * i) / 3); ctx.lineTo(x + w, y + (h * i) / 3);
+    }
+    ctx.stroke();
+
+    // handles
+    ctx.fillStyle = '#fff';
+    const r = px(4.5);
+    for (const [hx, hy] of handlePoints()) {
+      ctx.beginPath();
+      ctx.arc(hx, hy, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    cwIn.value = Math.round(w);
+    chIn.value = Math.round(h);
+  }
+
+  function handlePoints() {
+    const { x, y, w, h } = crop;
+    return [
+      [x, y], [x + w / 2, y], [x + w, y],
+      [x, y + h / 2], [x + w, y + h / 2],
+      [x, y + h], [x + w / 2, y + h], [x + w, y + h],
+    ];
+  }
+  const HANDLE_IDS = ['nw', 'n', 'ne', 'w', 'e', 'sw', 's', 'se'];
+
+  /* ---------------- interaction ---------------- */
+
+  let mode = null, grab = null, prevCrop = null;
+
+  function toSrc(e) {
+    const r = canvas.getBoundingClientRect();
+    return {
+      x: (e.clientX - r.left) / scale,
+      y: (e.clientY - r.top) / scale,
+    };
+  }
+
+  function hitHandle(p) {
+    const rad = Math.max(12 / scale, MIN / 2);
+    const pts = handlePoints();
+    for (let i = 0; i < pts.length; i++) {
+      if (Math.hypot(p.x - pts[i][0], p.y - pts[i][1]) <= rad) return HANDLE_IDS[i];
+    }
+    return null;
+  }
+
+  canvas.addEventListener('pointerdown', e => {
+    if (!src) return;
+    e.preventDefault();
+    canvas.setPointerCapture(e.pointerId);
+    const p = toSrc(e);
+    prevCrop = { ...crop };
+    const h = hitHandle(p);
+    if (h) {
+      mode = 'resize'; grab = h;
+    } else if (p.x >= crop.x && p.x <= crop.x + crop.w && p.y >= crop.y && p.y <= crop.y + crop.h) {
+      mode = 'move'; grab = { dx: p.x - crop.x, dy: p.y - crop.y };
+    } else {
+      mode = 'new';
+      grab = { ax: clamp(p.x, 0, src.width), ay: clamp(p.y, 0, src.height) };
+      crop = { x: grab.ax, y: grab.ay, w: 0, h: 0 };
+    }
+    draw();
+  });
+
+  canvas.addEventListener('pointermove', e => {
+    if (!src) return;
+    const p = toSrc(e);
+    if (!mode) {
+      const h = hitHandle(p);
+      const cursors = { nw: 'nwse-resize', se: 'nwse-resize', ne: 'nesw-resize', sw: 'nesw-resize',
+                        n: 'ns-resize', s: 'ns-resize', e: 'ew-resize', w: 'ew-resize' };
+      canvas.style.cursor = h ? cursors[h]
+        : (p.x >= crop.x && p.x <= crop.x + crop.w && p.y >= crop.y && p.y <= crop.y + crop.h)
+          ? 'move' : 'crosshair';
+      return;
+    }
+    if (mode === 'move') {
+      crop.x = clamp(p.x - grab.dx, 0, src.width - crop.w);
+      crop.y = clamp(p.y - grab.dy, 0, src.height - crop.h);
+    } else if (mode === 'resize') {
+      resizeTo(grab, p);
+    } else if (mode === 'new') {
+      const dirX = p.x >= grab.ax ? 1 : -1;
+      const dirY = p.y >= grab.ay ? 1 : -1;
+      cornerResize(grab.ax, grab.ay, dirX, dirY, p, 1);
+    }
+    draw();
+  });
+
+  function endPointer() {
+    if (mode === 'new' && (crop.w < MIN || crop.h < MIN)) crop = prevCrop; // treat as a stray click
+    mode = null; grab = null;
+    draw();
+  }
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+  function cornerResize(ax, ay, dirX, dirY, p, minS) {
+    const sw = src.width, sh = src.height;
+    const maxW = dirX > 0 ? sw - ax : ax;
+    const maxH = dirY > 0 ? sh - ay : ay;
+    let w = clamp((p.x - ax) * dirX, minS, Math.max(minS, maxW));
+    let h = clamp((p.y - ay) * dirY, minS, Math.max(minS, maxH));
+    if (aspect) {
+      w = Math.max(w, h * aspect);
+      w = Math.min(w, maxW, maxH * aspect);
+      w = Math.max(w, Math.min(minS, maxW));
+      h = w / aspect;
+    }
+    crop.x = dirX > 0 ? ax : ax - w;
+    crop.y = dirY > 0 ? ay : ay - h;
+    crop.w = w;
+    crop.h = h;
+  }
+
+  function resizeTo(handle, p) {
+    const sw = src.width, sh = src.height;
+    const x1 = crop.x, y1 = crop.y, x2 = crop.x + crop.w, y2 = crop.y + crop.h;
+
+    if (handle.length === 2) { // corners
+      const ax = handle.includes('w') ? x2 : x1;
+      const ay = handle.includes('n') ? y2 : y1;
+      const dirX = handle.includes('w') ? -1 : 1;
+      const dirY = handle.includes('n') ? -1 : 1;
+      cornerResize(ax, ay, dirX, dirY, p, MIN);
+      return;
+    }
+
+    // edges
+    if (handle === 'e' || handle === 'w') {
+      let nx1 = x1, nx2 = x2;
+      if (handle === 'e') nx2 = clamp(p.x, x1 + MIN, sw);
+      else nx1 = clamp(p.x, 0, x2 - MIN);
+      let w = nx2 - nx1;
+      if (aspect) {
+        const cy = (y1 + y2) / 2;
+        let h = w / aspect;
+        h = Math.min(h, 2 * Math.min(cy, sh - cy));
+        h = Math.max(h, MIN);
+        w = h * aspect;
+        if (handle === 'e') nx2 = nx1 + w; else nx1 = nx2 - w;
+        crop.y = cy - h / 2;
+        crop.h = h;
+      }
+      crop.x = nx1;
+      crop.w = nx2 - nx1;
+    } else {
+      let ny1 = y1, ny2 = y2;
+      if (handle === 's') ny2 = clamp(p.y, y1 + MIN, sh);
+      else ny1 = clamp(p.y, 0, y2 - MIN);
+      let h = ny2 - ny1;
+      if (aspect) {
+        const cx = (x1 + x2) / 2;
+        let w = h * aspect;
+        w = Math.min(w, 2 * Math.min(cx, sw - cx));
+        w = Math.max(w, MIN);
+        h = w / aspect;
+        if (handle === 's') ny2 = ny1 + h; else ny1 = ny2 - h;
+        crop.x = cx - w / 2;
+        crop.w = w;
+      }
+      crop.y = ny1;
+      crop.h = ny2 - ny1;
+    }
+  }
+
+  // arrow keys nudge the crop
+  window.addEventListener('keydown', e => {
+    if (!src || !editor.classList.contains('active')) return;
+    if (document.activeElement && /INPUT|SELECT/.test(document.activeElement.tagName)) return;
+    const step = (e.shiftKey ? 10 : 1) / scale;
+    const moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+    if (!moves[e.key]) return;
+    e.preventDefault();
+    crop.x = clamp(crop.x + moves[e.key][0], 0, src.width - crop.w);
+    crop.y = clamp(crop.y + moves[e.key][1], 0, src.height - crop.h);
+    draw();
+  });
+
+  /* ---------------- toolbar ---------------- */
+
+  $('aspects').addEventListener('click', e => {
+    const b = e.target.closest('.chip[data-a]');
+    if (!b) return;
+    for (const c of document.querySelectorAll('.chip[data-a]')) c.classList.toggle('on', c === b);
+    aspect = b.dataset.a ? parseFloat(b.dataset.a) : null;
+    if (aspect && src) {
+      // largest centered crop with this ratio, anchored near the current crop's center
+      const sw = src.width, sh = src.height;
+      let w = Math.min(sw, sh * aspect);
+      let h = w / aspect;
+      const cx = crop.x + crop.w / 2, cy = crop.y + crop.h / 2;
+      crop = {
+        x: clamp(cx - w / 2, 0, sw - w),
+        y: clamp(cy - h / 2, 0, sh - h),
+        w, h,
+      };
+      draw();
+    }
+  });
+
+  function rotate(deg) {
+    if (!src) return;
+    const out = document.createElement('canvas');
+    out.width = src.height;
+    out.height = src.width;
+    const c = out.getContext('2d');
+    c.translate(out.width / 2, out.height / 2);
+    c.rotate((deg * Math.PI) / 180);
+    c.drawImage(src, -src.width / 2, -src.height / 2);
+    src = out;
+    crop = { x: 0, y: 0, w: src.width, h: src.height };
+    layout();
+  }
+  $('rotL').addEventListener('click', () => rotate(-90));
+  $('rotR').addEventListener('click', () => rotate(90));
+  $('reset').addEventListener('click', () => {
+    crop = { x: 0, y: 0, w: src.width, h: src.height };
+    draw();
+  });
+
+  function setDim(which, value) {
+    if (!src || !(value > 0)) { draw(); return; }
+    let w = crop.w, h = crop.h;
+    if (which === 'w') {
+      w = clamp(value, MIN, src.width);
+      if (aspect) h = clamp(w / aspect, MIN, src.height);
+    } else {
+      h = clamp(value, MIN, src.height);
+      if (aspect) w = clamp(h * aspect, MIN, src.width);
+    }
+    crop.w = w;
+    crop.h = h;
+    crop.x = clamp(crop.x, 0, src.width - w);
+    crop.y = clamp(crop.y, 0, src.height - h);
+    draw();
+  }
+  cwIn.addEventListener('change', () => setDim('w', parseFloat(cwIn.value)));
+  chIn.addEventListener('change', () => setDim('h', parseFloat(chIn.value)));
+
+  /* ---------------- export ---------------- */
+
+  const fmtSel = $('fmt'), qwrap = $('qwrap'), qslider = $('quality'), qval = $('qval');
+  fmtSel.addEventListener('change', () => {
+    qwrap.style.display = fmtSel.value === 'image/png' ? 'none' : 'flex';
+  });
+  qslider.addEventListener('input', () => { qval.textContent = qslider.value; });
+
+  $('download').addEventListener('click', () => {
+    if (!src) return;
+    const x = Math.round(crop.x), y = Math.round(crop.y);
+    const w = Math.max(1, Math.round(crop.w)), h = Math.max(1, Math.round(crop.h));
+    const out = document.createElement('canvas');
+    out.width = w;
+    out.height = h;
+    out.getContext('2d').drawImage(src, x, y, w, h, 0, 0, w, h);
+    const mime = fmtSel.value;
+    const ext = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }[mime];
+    out.toBlob(blob => {
+      if (!blob) return;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${baseName}-crop.${ext}`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    }, mime, parseInt(qslider.value, 10) / 100);
+  });
+
+  $('newimg').addEventListener('click', () => {
+    src = null;
+    crop = null;
+    editor.classList.remove('active');
+    dropzone.style.display = 'flex';
+    fileInput.click();
+  });
+})();
+</script>
+</body>
+</html>
